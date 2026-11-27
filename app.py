@@ -198,7 +198,7 @@ def calculate():
     if past1 == "⑤特別": add_stats_group(1)
     if past1 == "⑥苦痛": stats["敏捷"] += 5; stats["精神"] -= 5
     if past2 == "①暴力": stats["筋力"] += 5; stats["知力"] -= 5
-    elif past2 == "➁矜持": stats["精神"] += 5
+    elif past2 == "➁矜持": stats["精神"] += 5; stats["体格"] -= 5
     elif past2 == "③風詠": stats["敏捷"] += 5; stats["生命"] -= 5
     elif past2 == "④勤勉": stats["知力"] += 5; stats["筋力"] -= 5
     elif past2 == "⑤失意": stats["生命"] += 5; stats["精神"] -= 5
@@ -1776,6 +1776,8 @@ def calculate():
     if race == "強化演算体": 
         final_hp = int(final_hp * 0.7)
     if race == "演算異常体": 
+        final_hp = int(final_hp * 0.7)
+    if race == "兎人族":
         final_hp = int(final_hp * 0.7)
     shield_hp_str = ""
     final_stamina = (stats["敏捷"] + stats["生命"]) // 10 + mod_stamina

@@ -99,6 +99,7 @@ def calculate():
     mod_mp = 0
     mod_stamina = 0
     mod_evasion = 0
+    mod_luck = 0
     eva_limit_break = 0
     mod_credit = 0
     bonus_sp = 0  # 👈 これが一番上にあれば UnboundLocalError は絶対に出ません
@@ -106,16 +107,22 @@ def calculate():
     spent_sp = 0
     max_sp = 0
     magic_sp = 0
+    bonus_ab_melee = 0
+    bonus_ab_magic = 0
+    bonus_mental = 0
     sub_stats = st.session_state.get('sub_stats', {})
     origin = st.session_state.get('origin', 'ファンタジア') # 無かったら 'ファンタジア' を使う
     race = st.session_state.get('race', '人間族')          # 無かったら '人間族' を使う
+    gender = st.session_state.get('gender', '男')          # 無かったら '男' を使う
     race_sub = p.get('race_sub', '')
     lineage = st.session_state.get('lineage', 0)           # 無かったら 0 を使う
     lvl_num = st.session_state.get('lvl_num', 0)           # 無かったら 0 を使う
     current_attrs = st.session_state.get('current_attrs', [])
     is_atoning_blood = False
     magic_sp_text = ""
+    ab_magic_extra = ""
     extra_buff_section = ""
+    extra_melee_str = ""
 
     
     stats = {
@@ -237,10 +244,6 @@ def calculate():
             attr_sys_texts.append("【暗属性】《幽暗》光&夜を除く全ての属性に対して回避基準値+10/雪&水&地に対し、与ダメージ+20%")
     
     # 計算で使いそうな変数をあらかじめ定義
-    bonus_ab_melee = 0
-    bonus_ab_magic = 0
-    bonus_mental = 0
-    mod_luck = 0
     
     if origin == "ファンタジア" or (origin == "ノクターン" and (race in list_race_common or race in list_race_nocturne)):
         if race == "人間族":
@@ -456,7 +459,6 @@ def calculate():
                 add_all = 25 if lineage == 100 else (20 if lineage >= 71 else 15)
                 add_stats_group(add_all, exclude=["容姿"])
                 stats["容姿"] += 30 if lineage == 100 else (25 if lineage >= 71 else 20)
-                ab_melee_str = "(格闘AB+1D)"
             elif race == "人狼":
                 mod_credit -= 5
                 mod_hp += 30 if lineage == 100 else (25 if lineage >= 71 else 20)
@@ -681,7 +683,7 @@ def calculate():
                 mod_mp += 10 if lineage == 100 else (6 if lineage >= 91 else (4 if lineage >= 71 else 2))
                 mod_stamina += 4 if lineage == 100 else (3 if lineage >= 71 else 2)
                 for k in ["筋力", "生命", "容姿"]: stats[k] += 8 if lineage == 100 else (6 if lineage >= 91 else (4 if lineage >= 71 else 2))
-                if sub == "エレメンツ": bonus_sp += 150 if lineage == 100 else (100 if lineage >= 71 else 50)
+                if race_sub == "エレメンツ": bonus_sp += 150 if lineage == 100 else (100 if lineage >= 71 else 50)
             elif race == "ヴィロン":
                 mod_hp += 30 if lineage == 100 else (25 if lineage >= 71 else 20)
                 stats["筋力"] += 20 if lineage == 100 else (15 if lineage >= 71 else 10)
@@ -732,10 +734,10 @@ def calculate():
                 mod_stamina += 1
                 add_stats_group(6 if lineage == 100 else (4 if lineage >= 71 else 2), exclude=["容姿"])
                 stats["容姿"] += 17 if lineage == 100 else (12 if lineage >= 71 else 7)
-                if sub == "悪夢(15点)": stats["精神"] += 5
-                elif sub == "悲痛(20点)": stats["生命"] += 5
-                elif sub == "狂乱(25点)": stats["生命"] += 5
-                elif sub == "血涙(30点)": mod_hp += 5
+                if race_sub == "悪夢(15点)": stats["精神"] += 5
+                elif race_sub == "悲痛(20点)": stats["生命"] += 5
+                elif race_sub == "狂乱(25点)": stats["生命"] += 5
+                elif race_sub == "血涙(30点)": mod_hp += 5
             elif race == "オートマタ":
                 mod_hp += 22 if lineage == 100 else (17 if lineage >= 71 else 12)
                 mod_mp += 15 if lineage == 100 else (10 if lineage >= 71 else 5)
@@ -795,7 +797,6 @@ def calculate():
     actual_attr1 = p.get('attr1', list_attr_sub[0])
     actual_attr2 = p.get('attr2', list_attr_sub[1])
 
-    ab_magic_extra = ""
 
     # --- 基本補正 ---
     age = p['age']
@@ -1647,7 +1648,7 @@ def calculate():
 
         # 【A】血契の処理（種族制限なしで素通り！）
         if blessing_str in list_blood_covenant:
-            # ここに血契ごとの数値を直接書いていく
+            is_blessing_active = True
             if blessing_str == "金紅神の加護 (血契)":
                 mod_mp += 10
             elif blessing_str == "屍王神の加護 (血契)":
@@ -1670,6 +1671,8 @@ def calculate():
             elif is_cursed and not is_exception:
                 warning_errors.append(f"⚠️ 【加護エラー】{blessing_str}の追加効果は呪族には効果がありません（信仰・神聖不足）。")
             else:
+                is_blessing_active = True
+                
                 # 1. HP/MP補正の適用
                 data = oath_bonus.get(blessing_str, {})
                 mod_hp += data.get("mod_hp", 0)
@@ -1824,7 +1827,11 @@ def calculate():
         job_info_text += f"\n【適用パッシブ】\n{passive_lines}"
     final_ab_melee = (stats['筋力'] // 10) + bonus_ab_melee
     final_ab_magic = (stats['知力'] // 10) + bonus_ab_magic
-    ab_melee_str = f"{final_ab_melee}" if bonus_ab_melee == 0 else f"{final_ab_melee} (ボーナス+{bonus_ab_melee}込み)"
+    ab_melee_str = f"{final_ab_melee}"
+    if bonus_ab_melee != 0:
+        ab_melee_str += f" (ボーナス+{bonus_ab_melee}込み)"
+    if extra_melee_str:
+        ab_melee_str += extra_melee_str
     ab_magic_str = f"{final_ab_magic}" if bonus_ab_magic == 0 else f"{final_ab_magic} (ボーナス+{bonus_ab_magic}込み)"
     ab_magic_str += ab_magic_extra
     sub_section = ""
